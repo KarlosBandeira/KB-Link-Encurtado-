@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Encurtador de Links</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #0f0f13; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #e8e8f0; padding: 24px;
+    }
+    .card {
+      background: #1a1a24; border: 1px solid #2a2a3a; border-radius: 20px;
+      padding: 40px 36px; width: 100%; max-width: 520px; box-shadow: 0 24px 64px rgba(0,0,0,.5);
+    }
+    .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 32px; }
+    .logo-icon {
+      width: 38px; height: 38px; background: linear-gradient(135deg, #7c6af7, #a78bfa);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .logo h1 { font-size: 20px; font-weight: 700; color: #f0f0ff; }
+    .logo span { font-size: 12px; color: #6b6b88; margin-top: 1px; display: block; }
+    .field { margin-bottom: 16px; }
+    label {
+      display: block; font-size: 12px; font-weight: 600; color: #8888aa;
+      text-transform: uppercase; letter-spacing: .06em; margin-bottom: 7px;
+    }
+    .input-wrap { position: relative; }
+    .input-wrap .prefix {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      font-size: 13px; color: #6b6b88; pointer-events: none; white-space: nowrap;
+    }
+    input[type="text"], input[type="url"] {
+      width: 100%; background: #12121a; border: 1.5px solid #2a2a3a; border-radius: 10px;
+      padding: 13px 14px; color: #e8e8f0; font-size: 15px; outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    input[type="text"]:focus, input[type="url"]:focus {
+      border-color: #7c6af7; box-shadow: 0 0 0 3px rgba(124,106,247,.15);
+    }
+    input::placeholder { color: #44445a; }
+    .slug-input { padding-left: 74px !important; }
+    button {
+      width: 100%; padding: 14px; background: linear-gradient(135deg, #7c6af7, #a78bfa);
+      border: none; border-radius: 10px; color: #fff; font-size: 15px; font-weight: 700;
+      cursor: pointer; margin-top: 8px; transition: opacity .2s, transform .1s; letter-spacing: .02em;
+    }
+    button:hover { opacity: .92; }
+    button:active { transform: scale(.98); }
+    button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+    .result {
+      display: none; margin-top: 24px; background: #12121a;
+      border: 1.5px solid #2a2a3a; border-radius: 12px; padding: 16px;
+    }
+    .result.show { display: block; }
+    .result-label {
+      font-size: 11px; font-weight: 600; color: #7c6af7;
+      text-transform: uppercase; letter-spacing: .07em; margin-bottom: 8px;
+    }
+    .result-row { display: flex; align-items: center; gap: 10px; }
+    .result-url {
+      flex: 1; font-size: 15px; font-weight: 600; color: #a78bfa;
+      word-break: break-all; text-decoration: none;
+    }
+    .result-url:hover { text-decoration: underline; }
+    .copy-btn {
+      flex-shrink: 0; width: auto; padding: 8px 16px; font-size: 13px;
+      font-weight: 600; background: #2a2a3a; border-radius: 8px; margin-top: 0; letter-spacing: 0;
+    }
+    .copy-btn:hover { background: #32324a; opacity: 1; }
+    .copy-btn.copied { background: #1a3a2a; color: #4ade80; }
+    .error-msg {
+      display: none; margin-top: 14px; background: #1f0f0f;
+      border: 1.5px solid #5a2020; border-radius: 10px; padding: 12px 14px;
+      font-size: 13px; color: #f87171;
+    }
+    .error-msg.show { display: block; }
+    .toggle-row {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 14px; cursor: pointer; user-select: none;
+    }
+    .tog {
+      width: 38px; height: 22px; background: #2a2a3a; border-radius: 11px;
+      position: relative; transition: background .2s; flex-shrink: 0; pointer-events: none;
+    }
+    .tog::after {
+      content: ''; position: absolute; width: 16px; height: 16px; background: #6b6b88;
+      border-radius: 50%; top: 3px; left: 3px; transition: transform .2s, background .2s;
+    }
+    .tog.on { background: #3d2a7a; }
+    .tog.on::after { transform: translateX(16px); background: #a78bfa; }
+    .toggle-label { font-size: 13px; color: #8888aa; pointer-events: none; }
+    .history-section { margin-top: 28px; }
+    .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .history-title { font-size: 12px; font-weight: 600; color: #6b6b88; text-transform: uppercase; letter-spacing: .06em; }
+    .clear-btn {
+      background: none; border: none; color: #44445a; font-size: 12px;
+      cursor: pointer; padding: 4px 8px; border-radius: 6px; width: auto; margin-top: 0; transition: color .2s;
+    }
+    .clear-btn:hover { color: #f87171; opacity: 1; }
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-item {
+      background: #12121a; border: 1px solid #2a2a3a; border-radius: 10px;
+      padding: 10px 14px; display: flex; align-items: center; gap: 10px; transition: border-color .2s;
+    }
+    .history-item:hover { border-color: #3a3a50; }
+    .history-item-info { flex: 1; min-width: 0; }
+    .history-short { font-size: 13px; font-weight: 600; color: #a78bfa; text-decoration: none; display: block; }
+    .history-short:hover { text-decoration: underline; }
+    .history-long { font-size: 11px; color: #44445a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .history-copy {
+      flex-shrink: 0; background: none; border: none; color: #4a4a68; font-size: 16px;
+      cursor: pointer; padding: 6px; border-radius: 7px; width: auto; margin-top: 0; transition: color .2s, background .2s;
+    }
+    .history-copy:hover { color: #a78bfa; background: #2a2a3a; opacity: 1; }
+    .history-empty { font-size: 13px; color: #44445a; text-align: center; padding: 12px; }
+    .divider { border: none; border-top: 1px solid #2a2a3a; margin: 24px 0 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,.3); border-top-color: #fff;
+      border-radius: 50%; animation: spin .7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+    .popup-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,.85);
+      backdrop-filter: blur(4px); z-index: 999; align-items: center;
+      justify-content: center; padding: 16px;
+    }
+    .popup-overlay.show { display: flex; }
+    .popup {
+      background: #1a1a24; border: 1px solid #2a2a3a; border-radius: 20px;
+      width: 100%; max-width: 500px; text-align: center;
+      box-shadow: 0 32px 80px rgba(0,0,0,.7); animation: popIn .25s ease;
+      overflow: hidden; position: relative;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(.93) translateY(10px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .popup-ad-banner {
+      width: 100%; padding: 28px 24px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+      background: linear-gradient(160deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      text-decoration: none; cursor: pointer; border: none; transition: opacity .2s;
+    }
+    .popup-ad-banner:hover { opacity: .9; }
+    .popup-ad-img {
+      width: 160px; height: 160px; object-fit: contain;
+      border-radius: 12px; background: #fff; padding: 8px;
+    }
+    .popup-ad-tag {
+      font-size: 11px; font-weight: 700; color: #a78bfa;
+      text-transform: uppercase; letter-spacing: .1em;
+      background: rgba(124,106,247,.15); padding: 4px 12px; border-radius: 20px;
+    }
+    .popup-ad-title {
+      font-size: 18px; font-weight: 800; color: #f0f0ff; text-align: center; line-height: 1.3;
+    }
+    .popup-ad-price {
+      font-size: 24px; font-weight: 800; color: #4ade80; text-align: center;
+    }
+    .popup-ad-parcel { font-size: 12px; font-weight: 400; color: #8888aa; display: block; margin-top: 2px; }
+    .popup-ad-cta {
+      background: linear-gradient(135deg, #7c6af7, #a78bfa);
+      color: #fff; font-size: 14px; font-weight: 700;
+      padding: 12px 28px; border-radius: 30px; border: none;
+      cursor: pointer; margin-top: 4px; width: auto;
+      transition: opacity .2s; letter-spacing: .02em;
+    }
+    .popup-ad-cta:hover { opacity: .88; }
+    .popup-footer {
+      padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; border-top: 1px solid #2a2a3a;
+    }
+    .popup-counter-wrap { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .popup-counter-ring { position: relative; width: 48px; height: 48px; }
+    .popup-counter-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+    .popup-counter-ring circle { fill: none; stroke-width: 5; }
+    .ring-bg { stroke: #2a2a3a; }
+    .ring-fill { stroke: #7c6af7; stroke-linecap: round; transition: stroke-dashoffset .9s linear; }
+    .popup-counter-num {
+      position: absolute; inset: 0; display: flex; align-items: center;
+      justify-content: center; font-size: 15px; font-weight: 700; color: #f0f0ff;
+    }
+    .popup-counter-label { font-size: 11px; color: #6b6b88; }
+    .popup-btn-close {
+      padding: 10px 22px; background: none; border: 1.5px solid #2a2a3a;
+      border-radius: 10px; color: #6b6b88; font-size: 14px; cursor: pointer;
+      margin-top: 0; width: auto; transition: border-color .2s, color .2s; letter-spacing: 0;
+      display: none;
+    }
+    .popup-btn-close.visible { display: block; }
+    .popup-btn-close:hover { border-color: #a78bfa; color: #a78bfa; opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">🔗</div>
+    <div>
+      <h1>Encurtador de Links</h1>
+      <span>Powered by da.gd</span>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="inp-url">URL longa</label>
+    <input type="url" id="inp-url" placeholder="https://exemplo.com/link-muito-longo..." autocomplete="off" />
+  </div>
+
+  <div class="toggle-row" id="tog-row">
+    <div class="tog" id="tog-el"></div>
+    <span class="toggle-label">Personalizar o link (slug customizado)</span>
+  </div>
+
+  <div class="field" id="slug-field" style="display:none">
+    <label for="inp-slug">Slug personalizado</label>
+    <div class="input-wrap">
+      <span class="prefix">da.gd/</span>
+      <input type="text" id="inp-slug" class="slug-input" placeholder="meu-link" autocomplete="off" />
+    </div>
+  </div>
+
+  <button id="btn-enc">Encurtar</button>
+
+  <div class="error-msg" id="error-box"></div>
+
+  <div class="result" id="result-box">
+    <div class="result-label">✅ Link encurtado</div>
+    <div class="result-row">
+      <a class="result-url" id="result-link" href="#" target="_blank" rel="noopener"></a>
+      <button class="copy-btn" id="btn-copy">Copiar</button>
+    </div>
+  </div>
+
+  <hr class="divider" />
+  <div class="history-section">
+    <div class="history-header">
+      <span class="history-title">Histórico</span>
+      <button class="clear-btn" id="btn-clear">Limpar</button>
+    </div>
+    <div class="history-list" id="hist-list"></div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="popup-overlay" id="modal">
+  <div class="popup">
+    <a class="popup-ad-banner" href="https://www.mercadolivre.com.br/furadeira-parafusadeira-a-bateria-com-2-baterias-e-maleta-de-acessorios-mackie/p/MLB74159344?pdp_filters=item_id%3AMLB7063125644&matt_tool_id=93782923" target="_blank" rel="noopener">
+      <span class="popup-ad-tag">🔥 Oferta especial · Frete grátis</span>
+      <img class="popup-ad-img" src="https://http2.mlstatic.com/D_Q_NP_2X_725264-MLA113521219391_062026-V.webp" alt="Furadeira Parafusadeira Mackie" />
+      <div class="popup-ad-title">Furadeira Parafusadeira Mackie<br/>2 Baterias + Maleta</div>
+      <div class="popup-ad-price">R$ 109,90 <span class="popup-ad-parcel">4x R$27,48 sem juros</span></div>
+      <span class="popup-ad-cta">Ver oferta agora →</span>
+    </a>
+    <div class="popup-footer">
+      <div class="popup-counter-wrap">
+        <div class="popup-counter-ring">
+          <svg viewBox="0 0 48 48" width="48" height="48">
+            <circle class="ring-bg" cx="24" cy="24" r="20" />
+            <circle class="ring-fill" id="ring-fill" cx="24" cy="24" r="20"
+              stroke-dasharray="125.7" stroke-dashoffset="0" />
+          </svg>
+          <div class="popup-counter-num" id="cnt-num">10</div>
+        </div>
+        <span class="popup-counter-label">segundos</span>
+      </div>
+      <button class="popup-btn-close" id="modal-close">✕ Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var elUrl      = document.getElementById('inp-url');
+  var elSlug     = document.getElementById('inp-slug');
+  var elBtn      = document.getElementById('btn-enc');
+  var elResult   = document.getElementById('result-box');
+  var elResLink  = document.getElementById('result-link');
+  var elCopy     = document.getElementById('btn-copy');
+  var elError    = document.getElementById('error-box');
+  var elTogRow   = document.getElementById('tog-row');
+  var elTog      = document.getElementById('tog-el');
+  var elSlugFld  = document.getElementById('slug-field');
+  var elHist     = document.getElementById('hist-list');
+  var elClear    = document.getElementById('btn-clear');
+
+  var SECS       = 10;
+  var CIRC       = 125.7;
+  var elModal    = document.getElementById('modal');
+  var elMClose   = document.getElementById('modal-close');
+  var elCntNum   = document.getElementById('cnt-num');
+  var elRing     = document.getElementById('ring-fill');
+  var timer      = null;
+
+  function abrirModal() {
+    elMClose.classList.remove('visible');
+    elModal.classList.add('show');
+    var restante = SECS;
+    atualizaRing(restante);
+    timer = setInterval(function () {
+      restante -= 1;
+      atualizaRing(restante);
+      if (restante <= 0) {
+        clearInterval(timer);
+        elMClose.classList.add('visible');
+      }
+    }, 1000);
+  }
+
+  function atualizaRing(n) {
+    elCntNum.textContent = n;
+    elRing.style.strokeDashoffset = CIRC * (1 - n / SECS);
+  }
+
+  function fecharModal() {
+    clearInterval(timer);
+    elModal.classList.remove('show');
+  }
+
+  elMClose.addEventListener('click', fecharModal);
+
+  var slugLigado = false;
+
+  elTogRow.addEventListener('click', function () {
+    slugLigado = !slugLigado;
+    if (slugLigado) {
+      elTog.classList.add('on');
+      elSlugFld.style.display = 'block';
+      elSlug.focus();
+    } else {
+      elTog.classList.remove('on');
+      elSlugFld.style.display = 'none';
+    }
+  });
+
+  elBtn.addEventListener('click', encurtar);
+  elUrl.addEventListener('keydown', function (e) { if (e.key === 'Enter') encurtar(); });
+  elSlug.addEventListener('keydown', function (e) { if (e.key === 'Enter') encurtar(); });
+
+  function encurtar() {
+    var url  = elUrl.value.trim();
+    var slug = elSlug.value.trim();
+    esconderErro();
+    elResult.classList.remove('show');
+    if (!url) { mostrarErro('Por favor, insira uma URL.'); return; }
+    if (slugLigado && slug && !/^[a-zA-Z0-9_-]+$/.test(slug)) {
+      mostrarErro('Slug inválido. Use apenas letras, números, - ou _');
+      return;
+    }
+    setCarregando(true);
+    var qs = 'url=' + encodeURIComponent(url);
+    if (slugLigado && slug) qs += '&shorturl=' + encodeURIComponent(slug);
+    fetch('https://da.gd/s?' + qs)
+      .then(function (res) {
+        return res.text().then(function (txt) { return { ok: res.ok, txt: txt.trim() }; });
+      })
+      .then(function (r) {
+        if (r.ok && (r.txt.indexOf('https://da.gd/') === 0 || r.txt.indexOf('http://da.gd/') === 0)) {
+          mostrarResultado(r.txt, url);
+          salvarHistorico(r.txt, url);
+        } else {
+          var low = r.txt.toLowerCase();
+          if (low.indexOf('taken') !== -1 || low.indexOf('already') !== -1) {
+            mostrarErro('Esse slug já está em uso. Tente outro.');
+          } else {
+            mostrarErro(r.txt || 'Erro inesperado. Tente novamente.');
+          }
+        }
+      })
+      .catch(function () { mostrarErro('Não foi possível conectar. Verifique sua conexão.'); })
+      .finally(function () { setCarregando(false); });
+  }
+
+  function mostrarResultado(short, original) {
+    elResLink.href        = short;
+    elResLink.textContent = short;
+    elResult.classList.add('show');
+    elCopy.textContent = 'Copiar';
+    elCopy.classList.remove('copied');
+    abrirModal();
+  }
+
+  function mostrarErro(msg) { elError.textContent = msg; elError.classList.add('show'); }
+  function esconderErro() { elError.classList.remove('show'); }
+  function setCarregando(on) {
+    elBtn.disabled  = on;
+    elBtn.innerHTML = on ? '<span class="spinner"></span>Encurtando...' : 'Encurtar';
+  }
+
+  elCopy.addEventListener('click', function () {
+    navigator.clipboard.writeText(elResLink.href).then(function () {
+      elCopy.textContent = '✓ Copiado!';
+      elCopy.classList.add('copied');
+      setTimeout(function () { elCopy.textContent = 'Copiar'; elCopy.classList.remove('copied'); }, 2000);
+    });
+  });
+
+  function carregarHist() {
+    try { return JSON.parse(localStorage.getItem('dagd_hist') || '[]'); } catch (e) { return []; }
+  }
+  function gravarHist(lista) { localStorage.setItem('dagd_hist', JSON.stringify(lista)); }
+  function salvarHistorico(short, original) {
+    var lista = carregarHist();
+    lista.unshift({ short: short, original: original });
+    gravarHist(lista.slice(0, 20));
+    renderHist();
+  }
+
+  function renderHist() {
+    var lista = carregarHist();
+    if (!lista.length) { elHist.innerHTML = '<div class="history-empty">Nenhum link encurtado ainda.</div>'; return; }
+    elHist.innerHTML = lista.map(function (item, i) {
+      return '<div class="history-item"><div class="history-item-info">' +
+        '<a class="history-short" href="' + esc(item.short) + '" target="_blank" rel="noopener">' + esc(item.short) + '</a>' +
+        '<div class="history-long" title="' + esc(item.original) + '">' + esc(item.original) + '</div>' +
+        '</div><button class="history-copy" data-i="' + i + '" title="Copiar">⎘</button></div>';
+    }).join('');
+    elHist.querySelectorAll('.history-copy').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var idx = parseInt(b.getAttribute('data-i'), 10);
+        navigator.clipboard.writeText(lista[idx].short).then(function () {
+          b.textContent = '✓'; b.style.color = '#4ade80';
+          setTimeout(function () { b.textContent = '⎘'; b.style.color = ''; }, 1500);
+        });
+      });
+    });
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  elClear.addEventListener('click', function () {
+    if (confirm('Limpar todo o histórico?')) { gravarHist([]); renderHist(); }
+  });
+
+  renderHist();
+}());
+</script>
+</body>
+</html>
